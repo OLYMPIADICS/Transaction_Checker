@@ -1,0 +1,69 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FraudGuard — антифрод-мониторинг</title>
+<style>
+:root{--bg:#0e1420;--card:#171f2f;--line:#2a3550;--text:#e8edf7;--mute:#8d99b3;--red:#ff5d6c;--amb:#ffb84d;--acc:#4da3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:20px}h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px;min-width:0}
+.stats,.two{display:grid;gap:14px}.stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.two{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));align-items:start}
+.num{font-size:26px;font-weight:700}.mute{color:var(--mute)}
+input,button,.btn{background:#101828;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+button,.btn{cursor:pointer;background:var(--acc);color:#06101f;border:0;font-weight:600}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.scroll{overflow:auto;max-height:430px}tr.case{cursor:pointer}tr.case:hover,tr.on{background:#223050}
+.badge{border-radius:20px;padding:1px 9px;font-weight:700;background:var(--amb);color:#201400}.badge.hi{background:var(--red)}
+form{display:flex;gap:8px;flex-wrap:wrap}pre{white-space:pre-wrap;font:inherit;margin:10px 0 0}svg{width:100%;height:auto;display:block}
+</style>
+<main>
+<h1>🛡 FraudGuard</h1><div class="mute">Объяснимый антифрод: правила + Gemini + Telegram</div>
+<div class="stats" id="stats"></div>
+<div class="card"><h2>Операции по дням <span class="mute">(красное — подозрительные)</span></h2><div id="chart"></div></div>
+<div class="two">
+ <div class="card"><h2>Кейсы</h2><div class="scroll"><table id="cases"></table></div></div>
+ <div class="card"><h2 id="title">Выберите кейс</h2><div class="scroll" id="detail"></div><pre id="ai"></pre></div>
+</div>
+<div class="two">
+ <div class="card"><h2>Проверить новый перевод</h2><form id="check">
+  <input name="src" placeholder="Отправитель" value="ACC0999" required><input name="dst" placeholder="Получатель" value="ACC0160" required>
+  <input name="amount" type="number" min="1" placeholder="Сумма" value="950000" required><button>Проверить</button></form><pre id="checkOut"></pre></div>
+ <div class="card"><h2>Спросить Gemini</h2><form id="ask"><input name="question" placeholder="Какой кейс самый опасный?" style="flex:1" required><button>Спросить</button></form><pre id="askOut"></pre></div>
+</div>
+<div class="two">
+ <div class="card"><h2>Поиск счёта</h2><form id="acc"><input name="a" placeholder="ACC0094" required><button>Найти</button></form><pre id="accOut"></pre></div>
+ <div class="card"><h2>Загрузить другой CSV</h2><input type="file" id="file" accept=".csv"><pre id="fileOut" class="mute">Те же колонки, до 5000 строк.</pre></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const money=x=>Math.round(x).toLocaleString('ru-RU')+' ₸', badge=s=>`<span class="badge ${s>=70?'hi':''}">${s}</span>`;
+let D;
+async function api(url,body){const r=await fetch(url,body===undefined?{}:{method:'POST',body:typeof body=='string'?body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function load(){
+ D=await api('/api/data');const s=D.summary;
+ $('stats').innerHTML=[['Операций',s.total],['Подозрительных',s.suspicious],['Кейсов',s.cases],['Сумма под риском',money(s.at_risk)]].map(([a,b])=>`<div class="card"><div class="mute">${a}</div><div class="num">${b}</div></div>`).join('');
+ const days=Object.entries(s.days),max=Math.max(...days.map(d=>d[1][0])),w=1000/days.length;
+ $('chart').innerHTML=`<svg viewBox="0 0 1000 140">${days.map(([d,[n,b]],i)=>`<g><title>${esc(d)}: ${n} всего, ${b} подозрительных</title><rect x="${i*w+2}" y="${120-n/max*115}" width="${w-4}" height="${n/max*115}" fill="#33486f"/><rect x="${i*w+2}" y="${120-b/max*115}" width="${w-4}" height="${b/max*115}" fill="#ff5d6c"/><text x="${i*w+w/2}" y="136" fill="#8d99b3" font-size="11" text-anchor="middle">${esc(d.slice(8))}</text></g>`).join('')}</svg>`;
+ $('cases').innerHTML='<tr><th>Риск<th>Тип<th>Счёт<th>Сумма</tr>'+D.cases.map(c=>`<tr class="case" data-id="${c.id}"><td>${badge(c.score)}<td style="white-space:normal">${esc(c.title)}<td>${esc(c.account)}<td>${money(c.amount)}</tr>`).join('');
+ if(D.cases.length)show(D.cases[0].id);else{$('title').textContent='Подозрительного не найдено';$('detail').innerHTML='';$('ai').textContent=''}
+}
+function graph(tx){
+ const nodes=[...new Set(tx.flatMap(t=>[t.src,t.dst]))],pos={},n=nodes.length;
+ nodes.forEach((a,i)=>{const an=2*Math.PI*i/n-Math.PI/2;pos[a]=[250+170*Math.cos(an),170+130*Math.sin(an)]});
+ return `<svg viewBox="0 0 500 340"><defs><marker id="m" viewBox="0 0 10 10" refX="19" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5d6c"/></marker></defs>`+
+ tx.map(t=>`<line x1="${pos[t.src][0]}" y1="${pos[t.src][1]}" x2="${pos[t.dst][0]}" y2="${pos[t.dst][1]}" stroke="#ff5d6c" marker-end="url(#m)"><title>${esc(t.src)} → ${esc(t.dst)}: ${money(t.amount)}</title></line>`).join('')+
+ nodes.map(a=>`<circle cx="${pos[a][0]}" cy="${pos[a][1]}" r="8" fill="#4da3ff"/><text x="${pos[a][0]}" y="${pos[a][1]-12}" fill="#e8edf7" font-size="11" text-anchor="middle">${esc(a)}</text>`).join('')+'</svg>';
+}
+function show(id){
+ const c=D.cases.find(c=>c.id==id);document.querySelectorAll('tr.case').forEach(r=>r.classList.toggle('on',r.dataset.id==id));
+ $('title').textContent=`#${c.id} ${c.title}`;$('ai').textContent='';
+ $('detail').innerHTML=`<div>${c.rules.map(r=>esc(D.summary.rules[r])).join(' · ')}</div>${graph(c.txs)}<button id="why">Объяснить (Gemini)</button><table><tr><th>Время<th>Откуда<th>Куда<th>Сумма</tr>${c.txs.map(t=>`<tr><td>${esc(t.time.slice(5,16))}<td>${esc(t.src)}<td>${esc(t.dst)}<td>${money(t.amount)}</tr>`).join('')}</table>`;
+ $('why').onclick=async()=>{$('ai').textContent='Думаю…';try{const r=await api('/api/explain',{id:c.id});$('ai').textContent=r.text+`\n\nИсточник: ${r.source}${r.note?' ('+r.note+')':''}`}catch(e){$('ai').textContent=e.message}};
+}
+$('cases').onclick=e=>{const r=e.target.closest('tr.case');if(r)show(r.dataset.id)};
+function form(id,out,fn){$(id).onsubmit=async e=>{e.preventDefault();$(out).textContent='…';try{$(out).textContent=await fn(Object.fromEntries(new FormData(e.target)))}catch(x){$(out).textContent=x.message}}}
+form('check','checkOut',async f=>{const r=await api('/api/check',f);return `Риск ${r.score}/100 — ${r.decision.toUpperCase()}\n${r.reasons.join('\n')||'Признаков не найдено'}`});
+form('ask','askOut',async f=>(await api('/api/ask',f)).text);
+form('acc','accOut',async f=>{const a=await api('/api/account/'+encodeURIComponent(f.a.trim()));return a.txs.length?`Риск ${a.risk}/100\nОтправил ${money(a.sent)}, получил ${money(a.received)}\n\n`+a.txs.slice(-15).map(t=>`${t.time.slice(5,16)}  ${t.src} → ${t.dst}  ${money(t.amount)}${t.score?'  ⚠':''}`).join('\n'):'Счёт не найден'});
+$('file').onchange=async e=>{try{await api('/api/upload',await e.target.files[0].text());await load();$('fileOut').textContent='Загружено'}catch(x){$('fileOut').textContent=x.message}};
+load();
+</script></html>
