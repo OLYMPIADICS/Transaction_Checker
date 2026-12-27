@@ -60,20 +60,34 @@ def gemini(prompt):
         if len(calls) >= 8:
             return None, "Лимит 8 запросов в минуту, подождите."
         calls.append(time.time())
-    body = {"contents": [{"parts": [{"text": prompt}]}]}
-    req = urllib.request.Request(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
-        json.dumps(body).encode(), {"Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY})
-    try:
-        with urllib.request.urlopen(req, timeout=40) as r:
-            res = json.load(r)
-        text = "".join(p.get("text", "") for p in res["candidates"][0]["content"]["parts"])
-        cache[key] = text
-        return text, None
-    except urllib.error.HTTPError as e:
-        return None, f"Gemini ответил ошибкой {e.code}."
-    except Exception:
-        return None, "Gemini сейчас недоступен."
+    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
+    error = "Gemini сейчас недоступен."
+    for model in dict.fromkeys([GEMINI_MODEL, "gemini-flash-latest", "gemini-3.5-flash", "gemini-3.1-flash-lite"]):
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            body, {"Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY.strip().strip('"`')})
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                res = json.load(r)
+            text = "".join(p.get("text", "") for p in res["candidates"][0]["content"]["parts"])
+            text = text.replace("**", "").strip()
+            if text:
+                cache[key] = text
+                return text, None
+            error = f"{model}: пустой ответ."
+        except urllib.error.HTTPError as e:
+            try:
+                detail = json.load(e)["error"]["message"][:200]
+            except Exception:
+                detail = ""
+            error = f"Gemini ({model}) ошибка {e.code}: {detail}"
+            print(error)
+            if e.code in (400, 401, 403):  # проблема с ключом: другая модель не поможет
+                break
+        except Exception as e:
+            error = f"Gemini недоступен: {type(e).__name__}"
+            print(error)
+    return None, error
 
 def template(c):
     return (f"{c['title']}. Счёт {c['account']}, операций: {c['count']}, сумма {money(c['amount'])}, риск {c['score']}/100.\n"
@@ -133,36 +147,69 @@ def send(chat, text, buttons=None):
     extra = {"reply_markup": {"inline_keyboard": buttons}} if buttons else {}
     tg("sendMessage", chat_id=chat, text=text[:4000], parse_mode="HTML", **extra)
 
-HELP = ("🛡 <b>Антифрод-бот</b>\n/stats — сводка\n/top — опасные кейсы\n/case 1 — разбор кейса\n"
-        "/account ACC0094 — проверить счёт\nИли просто задайте вопрос.\nВы подписаны на тревоги, /stop — отписаться.")
+HELP = ("🛡 <b>FraudGuard</b> — антифрод-помощник\n\n"
+        "📊 /stats — сводка\n🔥 /top — опасные кейсы\n🔍 /case 1 — разбор кейса\n"
+        "👤 /account ACC0094 — проверить счёт\n🤖 /gemini — проверить связь с Gemini\n\n"
+        "💬 Или просто задайте вопрос.\n🔔 Тревоги включены, /stop — отключить.")
+MENU = {"keyboard": [["📊 Сводка", "🔥 Топ кейсов"], ["🤖 Проверить Gemini", "❓ Помощь"]], "resize_keyboard": True}
+ALIASES = {"📊 Сводка": "/stats", "🔥 Топ кейсов": "/top", "🤖 Проверить Gemini": "/gemini", "❓ Помощь": "/help"}
+ABOUT = ("🛡 FraudGuard — антифрод-помощник.\n\nНахожу подозрительные переводы: транзитные цепочки, "
+         "счета-сборщики, дробление сумм, серии и аномалии. Объясняю кейсы с помощью Gemini и присылаю тревоги.\n\n"
+         "Нажмите «Старт».")
+COMMANDS = [("start", "Запустить и включить тревоги"), ("stats", "Сводка"), ("top", "Опасные кейсы"),
+            ("case", "Разбор кейса: /case 1"), ("account", "Проверить счёт: /account ACC0094"),
+            ("gemini", "Проверить Gemini"), ("stop", "Отключить тревоги")]
+
+def dot(score):
+    return "🔴" if score >= 70 else "🟠" if score >= 40 else "🟢"
+
+def card(c):
+    e = explain(c)
+    signs = "\n".join("▫️ " + detector.RULES[r][0] for r in c["rules"])
+    foot = "🤖 <i>Объяснил Gemini</i>" if e["source"] == "gemini" else "⚙️ <i>Ответ по правилам, Gemini не ответил (/gemini)</i>"
+    return (f"{dot(c['score'])} <b>Кейс #{c['id']} · риск {c['score']}/100</b>\n\n"
+            f"👤 <code>{html.escape(c['account'])}</code>\n💰 <b>{money(c['amount'])}</b> · операций: {c['count']}\n\n"
+            f"<b>Признаки</b>\n{signs}\n\n{html.escape(e['text'][:2500])}\n\n{foot}")
 
 def reply(chat, text):
-    cmd, _, arg = text.strip().partition(" ")
+    text = ALIASES.get(text.strip(), text.strip())
+    cmd, _, arg = text.partition(" ")
     cmd, arg = cmd.split("@")[0].lower(), arg.strip()
     if cmd in ("/start", "/help"):
         chats.add(chat)
-        send(chat, HELP)
+        tg("sendMessage", chat_id=chat, text=HELP, parse_mode="HTML", reply_markup=MENU)
     elif cmd == "/stop":
         chats.discard(chat)
-        send(chat, "Тревоги отключены.")
+        send(chat, "🔕 Тревоги отключены. /start — включить снова.")
     elif cmd == "/stats":
         s = summary(DATA)
-        send(chat, f"Операций: {s['total']}\nПодозрительных: {s['suspicious']}\nКейсов: {s['cases']}\nПод риском: {money(s['at_risk'])}")
+        send(chat, f"📊 <b>Сводка</b>\n\n💳 Операций: <b>{s['total']}</b>\n⚠️ Подозрительных: <b>{s['suspicious']}</b>\n"
+                   f"🗂 Кейсов: <b>{s['cases']}</b>\n💰 Под риском: <b>{money(s['at_risk'])}</b>")
     elif cmd == "/top":
         top = DATA["cases"][:7]
-        send(chat, "\n".join(f"#{c['id']} {c['account']} — {money(c['amount'])}, риск {c['score']}\n{c['title']}" for c in top),
-             [[{"text": f"Разобрать #{c['id']}", "callback_data": f"/case {c['id']}"}] for c in top])
+        lines = "\n\n".join(f"{dot(c['score'])} <b>#{c['id']}</b> <code>{html.escape(c['account'])}</code> — <b>{money(c['amount'])}</b>\n{c['title']}" for c in top)
+        buttons = [{"text": f"🔍 #{c['id']}", "callback_data": f"/case {c['id']}"} for c in top]
+        send(chat, "🔥 <b>Самые опасные кейсы</b>\n\n" + lines, [buttons[i:i + 4] for i in range(0, len(buttons), 4)])
     elif cmd == "/case":
         c = next((c for c in DATA["cases"] if str(c["id"]) == arg.lstrip("#")), None)
-        send(chat, html.escape(explain(c)["text"]) if c else "Нет такого кейса. Пример: /case 1")
+        if c:
+            tg("sendChatAction", chat_id=chat, action="typing")
+            send(chat, card(c))
+        else:
+            send(chat, "Нет такого кейса. Пример: /case 1")
     elif cmd == "/account":
         a = account(DATA, arg.upper())
-        send(chat, f"{a['account']}: риск {a['risk']}/100\nОпераций: {len(a['txs'])}\nОтправил: {money(a['sent'])}\n"
-                   f"Получил: {money(a['received'])}" if a["txs"] else "Счёт не найден. Пример: /account ACC0094")
+        send(chat, f"{dot(a['risk'])} <b>Счёт <code>{html.escape(a['account'])}</code></b>\n\nРиск: <b>{a['risk']}/100</b>\n"
+                   f"Операций: {len(a['txs'])}\n📤 Отправил: <b>{money(a['sent'])}</b>\n📥 Получил: <b>{money(a['received'])}</b>"
+                   if a["txs"] else "Счёт не найден. Пример: /account ACC0094")
+    elif cmd == "/gemini":
+        answer, err = gemini(f"Ответь одним словом: работаю. ({time.time()})")
+        send(chat, "✅ Gemini работает." if answer else "❌ " + html.escape(err))
     elif text.startswith("/"):
         send(chat, HELP)
     else:
-        send(chat, html.escape(ask(text)))
+        tg("sendChatAction", chat_id=chat, action="typing")
+        send(chat, "🤖 " + html.escape(ask(text)))
 
 def handle_update(u):
     q = u.get("callback_query")
@@ -233,6 +280,10 @@ def main():
         r = tg("setWebhook", url=PUBLIC_URL + "/telegram/webhook", secret_token=SECRET,
                allowed_updates=["message", "callback_query"])
         print("Webhook установлен" if r and r.get("ok") else "Webhook НЕ установлен, проверьте токен")
+    if TG_TOKEN:
+        tg("setMyDescription", description=ABOUT)
+        tg("setMyShortDescription", short_description="🛡 Антифрод-помощник: подозрительные переводы, разбор кейсов и тревоги.")
+        tg("setMyCommands", commands=[{"command": c, "description": d} for c, d in COMMANDS])
     port = int(os.getenv("PORT", 8000))
     print(f"http://localhost:{port}")
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
