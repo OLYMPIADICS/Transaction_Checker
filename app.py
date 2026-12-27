@@ -103,12 +103,12 @@ def explain(c):
         f"Тип: {c['title']}. Сумма {money(c['amount'])}.\n{lines}")
     return dict(text=text or template(c), source="gemini" if text else "правила", note=err)
 
-def ask(question):
+def ask(question, history=()):
     facts = "\n".join(f"#{c['id']} {c['title']}; счёт {c['account']}; {c['amount']:.0f} тг; риск {c['score']}; "
                       f"{c['start']}; участники {' '.join(c['accounts'][:12])}" for c in DATA["cases"])
     s = summary(DATA)
     text, err = gemini("Ты помощник антифрод-системы. Отвечай по-русски кратко, без markdown, только по этим данным. "
-                       f"Всего операций {s['total']}, подозрительных {s['suspicious']}.\nКейсы:\n{facts}\nВопрос: {question[:500]}")
+                       f"Всего операций {s['total']}, подозрительных {s['suspicious']}.\nКейсы:\n{facts}\nПредыдущий диалог:\n" + "\n".join(str(h)[:600] for h in list(history)[-6:]) + f"\nВопрос: {question[:500]}")
     return text or err
 
 # ---------- Проверка новой операции ----------
@@ -270,7 +270,7 @@ class Handler(BaseHTTPRequestHandler):
                 c = next(c for c in DATA["cases"] if c["id"] == p["id"])
                 return self.out(explain(c))
             if self.path == "/api/ask":
-                return self.out({"text": ask(str(p["question"]))})
+                return self.out({"text": ask(str(p["question"]), p.get("history") or [])})
             self.out({"error": "not found"}, 404)
         except (ValueError, KeyError, TypeError, StopIteration) as e:
             self.out({"error": str(e) or "Неверный запрос"}, 400)
