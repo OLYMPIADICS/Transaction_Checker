@@ -13,20 +13,31 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px so
 .scroll{overflow:auto;max-height:430px}tr.case{cursor:pointer}tr.case:hover,tr.on{background:#223050}
 .badge{border-radius:20px;padding:1px 9px;font-weight:700;background:var(--amb);color:#201400}.badge.hi{background:var(--red)}
 form{display:flex;gap:8px;flex-wrap:wrap}pre{white-space:pre-wrap;font:inherit;margin:10px 0 0}svg{width:100%;height:auto;display:block}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.stats .card{border-top:3px solid var(--acc)}.stats .card:nth-child(2),.stats .card:nth-child(4){border-top-color:var(--red)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.chip{background:#101828;color:var(--text);border:1px solid var(--line);border-radius:20px;padding:4px 12px;font-weight:400}.chip.on{background:var(--acc);color:#06101f}
+.bar{display:grid;grid-template-columns:minmax(110px,220px) 1fr auto;gap:10px;align-items:center;margin:7px 0}.bar i{display:block;height:10px;border-radius:5px;background:var(--red)}
+#ai:not(:empty){background:#101828;border-left:3px solid var(--acc);border-radius:8px;padding:12px}
+.graph{overflow:auto;margin:8px 0}
 </style>
 <main>
-<h1>🛡 FraudGuard</h1><div class="mute">Объяснимый антифрод: правила + Gemini + Telegram</div>
+<header><div><h1>🛡 FraudGuard</h1><div class="mute">Объяснимый антифрод: правила + Gemini + Telegram</div></div><button id="report">⬇ Отчёт CSV</button></header>
+<div id="wait" class="card">Загружаю данные… Бесплатный сервер может просыпаться около минуты.</div>
 <div class="stats" id="stats"></div>
 <div class="card"><h2>Операции по дням <span class="mute">(красное — подозрительные)</span></h2><div id="chart"></div></div>
 <div class="two">
- <div class="card"><h2>Кейсы</h2><div class="scroll"><table id="cases"></table></div></div>
+ <div class="card"><h2>Схемы мошенничества <span class="mute">(сумма под риском)</span></h2><div id="types"></div></div>
+ <div class="card"><h2>Куда уходят подозрительные деньги</h2><div id="drops"></div></div>
+</div>
+<div class="two">
+ <div class="card"><h2>Кейсы</h2><div class="chips" id="chips"></div><div class="scroll"><table id="cases"></table></div></div>
  <div class="card"><h2 id="title">Выберите кейс</h2><div class="scroll" id="detail"></div><pre id="ai"></pre></div>
 </div>
 <div class="two">
  <div class="card"><h2>Проверить новый перевод</h2><form id="check">
   <input name="src" placeholder="Отправитель" value="ACC0999" required><input name="dst" placeholder="Получатель" value="ACC0160" required>
   <input name="amount" type="number" min="1" placeholder="Сумма" value="950000" required><button>Проверить</button></form><pre id="checkOut"></pre></div>
- <div class="card"><h2>Спросить Gemini</h2><form id="ask"><input name="question" placeholder="Какой кейс самый опасный?" style="flex:1" required><button>Спросить</button></form><pre id="askOut"></pre></div>
+ <div class="card"><h2>Спросить Gemini</h2><form id="ask"><input name="question" placeholder="Какой кейс самый опасный?" style="flex:1" required><button>Спросить</button></form><div class="chips" style="margin:10px 0 0" id="hints"></div><pre id="askOut"></pre></div>
 </div>
 <div class="two">
  <div class="card"><h2>Поиск счёта</h2><form id="acc"><input name="a" placeholder="ACC0094" required><button>Найти</button></form><pre id="accOut"></pre></div>
@@ -36,22 +47,43 @@ form{display:flex;gap:8px;flex-wrap:wrap}pre{white-space:pre-wrap;font:inherit;m
 <script>
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const money=x=>Math.round(x).toLocaleString('ru-RU')+' ₸', badge=s=>`<span class="badge ${s>=70?'hi':''}">${s}</span>`;
-let D;
+let D, filter='';
+const NAMES={COLLECTOR:'Сборщик',CHAIN:'Транзит и кольца',SPLIT:'Дробление',BURST:'Серии',ANOMALY:'Аномальные суммы'};
 async function api(url,body){const r=await fetch(url,body===undefined?{}:{method:'POST',body:typeof body=='string'?body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
 async function load(){
  D=await api('/api/data');const s=D.summary;
  $('stats').innerHTML=[['Операций',s.total],['Подозрительных',s.suspicious],['Кейсов',s.cases],['Сумма под риском',money(s.at_risk)]].map(([a,b])=>`<div class="card"><div class="mute">${a}</div><div class="num">${b}</div></div>`).join('');
  const days=Object.entries(s.days),max=Math.max(...days.map(d=>d[1][0])),w=1000/days.length;
  $('chart').innerHTML=`<svg viewBox="0 0 1000 140">${days.map(([d,[n,b]],i)=>`<g><title>${esc(d)}: ${n} всего, ${b} подозрительных</title><rect x="${i*w+2}" y="${120-n/max*115}" width="${w-4}" height="${n/max*115}" fill="#33486f"/><rect x="${i*w+2}" y="${120-b/max*115}" width="${w-4}" height="${b/max*115}" fill="#ff5d6c"/><text x="${i*w+w/2}" y="136" fill="#8d99b3" font-size="11" text-anchor="middle">${esc(d.slice(8))}</text></g>`).join('')}</svg>`;
- $('cases').innerHTML='<tr><th>Риск<th>Тип<th>Счёт<th>Сумма</tr>'+D.cases.map(c=>`<tr class="case" data-id="${c.id}"><td>${badge(c.score)}<td style="white-space:normal">${esc(c.title)}<td>${esc(c.account)}<td>${money(c.amount)}</tr>`).join('');
- if(D.cases.length)show(D.cases[0].id);else{$('title').textContent='Подозрительного не найдено';$('detail').innerHTML='';$('ai').textContent=''}
+ $('wait').hidden=true;filter='';overview();table();
 }
+function bars(rows){const max=Math.max(1,...rows.map(r=>r[1]));return rows.map(([n,v])=>`<div class="bar"><span>${esc(n)}</span><span><i style="width:${v/max*100}%"></i></span><b>${money(v)}</b></div>`).join('')||'<span class="mute">Нет данных</span>'}
+function overview(){
+ const types={},got={};
+ D.cases.forEach(c=>{types[c.type]=(types[c.type]||0)+c.amount;c.txs.forEach(t=>got[t.dst]=(got[t.dst]||0)+t.amount)});
+ const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+ $('types').innerHTML=bars(top(types).map(([k,v])=>[NAMES[k],v]));
+ $('drops').innerHTML=bars(top(got).slice(0,5));
+}
+function table(){
+ const list=D.cases.filter(c=>!filter||c.type==filter);
+ $('chips').innerHTML=[['','Все'],...Object.entries(NAMES)].map(([k,n])=>[k,n,D.cases.filter(c=>!k||c.type==k).length]).filter(x=>x[2]).map(([k,n,q])=>`<button class="chip ${k==filter?'on':''}" data-k="${k}">${n} · ${q}</button>`).join('');
+ $('cases').innerHTML='<tr><th>Риск<th>Тип<th>Счёт<th>Сумма</tr>'+list.map(c=>`<tr class="case" data-id="${c.id}"><td>${badge(c.score)}<td style="white-space:normal">${esc(c.title)}<td>${esc(c.account)}<td>${money(c.amount)}</tr>`).join('');
+ if(list.length)show(list[0].id);else{$('title').textContent='Подозрительного не найдено';$('detail').innerHTML='';$('ai').textContent=''}
+}
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(b){filter=b.dataset.k;table()}};
+$('report').onclick=()=>{if(!D)return;const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+ const rows=[['кейс','тип','риск','операция','время','отправитель','получатель','сумма'],...D.cases.flatMap(c=>c.txs.map(t=>[c.id,c.title,c.score,t.id,t.time,t.src,t.dst,t.amount]))];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\n')],{type:'text/csv'}));a.download='fraud_report.csv';a.click()};
 function graph(tx){
- const nodes=[...new Set(tx.flatMap(t=>[t.src,t.dst]))],pos={},n=nodes.length;
- nodes.forEach((a,i)=>{const an=2*Math.PI*i/n-Math.PI/2;pos[a]=[250+170*Math.cos(an),170+130*Math.sin(an)]});
- return `<svg viewBox="0 0 500 340"><defs><marker id="m" viewBox="0 0 10 10" refX="19" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5d6c"/></marker></defs>`+
- tx.map(t=>`<line x1="${pos[t.src][0]}" y1="${pos[t.src][1]}" x2="${pos[t.dst][0]}" y2="${pos[t.dst][1]}" stroke="#ff5d6c" marker-end="url(#m)"><title>${esc(t.src)} → ${esc(t.dst)}: ${money(t.amount)}</title></line>`).join('')+
- nodes.map(a=>`<circle cx="${pos[a][0]}" cy="${pos[a][1]}" r="8" fill="#4da3ff"/><text x="${pos[a][0]}" y="${pos[a][1]-12}" fill="#e8edf7" font-size="11" text-anchor="middle">${esc(a)}</text>`).join('')+'</svg>';
+ const lv={},cols=[],pos={};
+ tx.forEach(t=>{if(!(t.src in lv))lv[t.src]=0;if(!(t.dst in lv))lv[t.dst]=lv[t.src]+1});
+ Object.entries(lv).forEach(([a,l])=>(cols[l]=cols[l]||[]).push(a));
+ const rows=Math.max(...cols.map(c=>c.length)),H=Math.max(220,rows*42),W=Math.max(500,cols.length*120);
+ cols.forEach((c,i)=>c.forEach((a,j)=>pos[a]=[50+i*(W-100)/Math.max(1,cols.length-1),(j+.5)*H/c.length]));
+ return `<div class="graph"><svg viewBox="0 0 ${W} ${H}" style="min-width:${Math.min(W,900)*.9}px"><defs><marker id="m" viewBox="0 0 10 10" refX="19" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff5d6c"/></marker></defs>`+
+ tx.map(t=>{const [x1,y1]=pos[t.src],[x2,y2]=pos[t.dst];return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ff5d6c" stroke-opacity=".7" marker-end="url(#m)"><title>${esc(t.src)} → ${esc(t.dst)}: ${money(t.amount)}</title></line>`+(tx.length<=8?`<text x="${x1+(x2-x1)*.6}" y="${y1+(y2-y1)*.6-4}" fill="#ffb84d" font-size="10" text-anchor="middle">${Math.round(t.amount/1000)}к</text>`:'')}).join('')+
+ Object.entries(pos).map(([a,[x,y]])=>`<circle cx="${x}" cy="${y}" r="8" fill="#4da3ff"/><text x="${x}" y="${y+20}" fill="#e8edf7" font-size="11" text-anchor="middle">${esc(a)}</text>`).join('')+'</svg></div>';
 }
 function show(id){
  const c=D.cases.find(c=>c.id==id);document.querySelectorAll('tr.case').forEach(r=>r.classList.toggle('on',r.dataset.id==id));
@@ -65,5 +97,6 @@ form('check','checkOut',async f=>{const r=await api('/api/check',f);return `Ри
 form('ask','askOut',async f=>(await api('/api/ask',f)).text);
 form('acc','accOut',async f=>{const a=await api('/api/account/'+encodeURIComponent(f.a.trim()));return a.txs.length?`Риск ${a.risk}/100\nОтправил ${money(a.sent)}, получил ${money(a.received)}\n\n`+a.txs.slice(-15).map(t=>`${t.time.slice(5,16)}  ${t.src} → ${t.dst}  ${money(t.amount)}${t.score?'  ⚠':''}`).join('\n'):'Счёт не найден'});
 $('file').onchange=async e=>{try{await api('/api/upload',await e.target.files[0].text());await load();$('fileOut').textContent='Загружено'}catch(x){$('fileOut').textContent=x.message}};
-load();
+['Какой кейс самый опасный?','Что сделать в первую очередь?','Какие счета похожи на дропов?'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.textContent=q;b.onclick=()=>{$('ask').question.value=q;$('ask').requestSubmit()};$('hints').append(b)});
+load().catch(e=>$('wait').textContent='Не удалось загрузить: '+e.message+'. Обновите страницу.');
 </script></html>
