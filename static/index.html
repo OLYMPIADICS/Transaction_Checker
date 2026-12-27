@@ -41,20 +41,33 @@ pre{white-space:pre-wrap;font:inherit;margin:12px 0 0}pre:empty{display:none}
 .typing{animation:blink 1s infinite alternate}@keyframes blink{to{opacity:.35}}
 #ask{display:flex;gap:8px;margin-top:10px}#ask input{flex:1;min-width:0}
 @media(max-width:760px){nav{width:100%;flex-direction:row;overflow:auto;padding:12px}.logo{display:none}nav a{white-space:nowrap}main{flex-basis:100%;padding:8px 12px 30px}.msg{max-width:92%}}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body{background:radial-gradient(circle at 92% -5%,#ffc7a5 0,transparent 38%),radial-gradient(circle at -5% 105%,#ffdcae 0,transparent 36%),radial-gradient(#d9d2ca 1px,transparent 1.3px) 0 0/22px 22px,var(--bg);background-attachment:fixed,fixed,scroll,scroll}
+nav{background:#ffffffb3;border-right:1px solid var(--line)}nav a{display:flex;align-items:center;gap:11px}main{padding-left:22px}
+.logo{display:flex;align-items:center;gap:10px}.mark{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:linear-gradient(145deg,#e8561c,#8c2503);color:#fff}
+.side{margin-top:auto;background:var(--ink);color:#fff;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:6px;font-size:12px}.side i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+.card{box-shadow:0 8px 28px #7a3c1a12}
+.hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:30px;margin-bottom:16px;border-radius:28px;color:#fff;background:linear-gradient(120deg,#5f0b03,#b83c0c 60%,#ec7a2f)}
+.hero>div{flex:1 1 300px}.hero>svg{flex:0 1 320px}.hero h1{font-size:36px}.hero p{max-width:440px;margin:10px 0 18px}
+.cta{background:#fff;color:var(--ink);text-decoration:none;font-weight:800;padding:11px 20px;border-radius:22px}.cta.alt{background:#ffffff2e;color:#fff}
+.flow{animation:flow 1.6s linear infinite}@keyframes flow{to{stroke-dashoffset:-22}}@media(prefers-reduced-motion:reduce){.flow{animation:none}}
+.item{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}.item span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}.item small{color:var(--mute)}
+@media(min-width:761px){nav{position:sticky;top:0;height:100vh}}
+@media(max-width:760px){.side{display:none}main{padding-left:12px}nav{border:0}}
 </style></head><body>
 <div class="app">
-<nav><div class="logo">🛡 FraudGuard</div>
- <a href="#overview">📊 Обзор</a><a href="#cases">🗂 Кейсы</a><a href="#check">⚡ Проверка перевода</a><a href="#chat">💬 AI-чат</a><a href="#data">📁 Данные</a></nav>
+<nav><div class="logo"><span class="mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>FraudGuard</div>
+ <a href="#overview"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><span>Обзор</span></a><a href="#cases"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span>Кейсы</span></a><a href="#check"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span>Проверка перевода</span></a><a href="#chat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>AI-чат</span></a><a href="#data"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Данные</span></a><div class="side"><b>Как решаем</b><span><i style="background:#e8561c"></i>риск 70+ блокировать</span><span><i style="background:#f2b233"></i>40–69 проверить</span><span><i style="background:#3f8f5f"></i>ниже 40 пропустить</span></div></nav>
 <main>
  <div id="wait" class="card">Загружаю данные… Бесплатный сервер может просыпаться около минуты.</div>
 
  <section data-page="overview" hidden>
-  <h1>Обзор</h1><div class="sub">Что происходит с переводами за период</div>
+  <div class="hero"><div><h1>Обзор переводов</h1><p>Находим подозрительные схемы, объясняем их и присылаем тревоги в Telegram.</p><div class="row"><a class="cta" href="#cases">Смотреть кейсы</a><a class="cta alt" href="#check">Проверить перевод</a></div></div><svg viewBox="0 0 320 160" aria-hidden="true"><g stroke="#ffb38f" stroke-width="2" fill="none" stroke-dasharray="5 6"><path class="flow" d="M30 40L120 80L30 125M120 80L220 35M120 80L215 125L290 80L220 35"/></g><g fill="#fff"><circle cx="30" cy="40" r="10"/><circle cx="30" cy="125" r="10"/><circle cx="220" cy="35" r="12"/><circle cx="215" cy="125" r="9"/><circle cx="290" cy="80" r="11"/></g><circle cx="120" cy="80" r="34" fill="#fff" opacity=".18"/><path d="M120 55l22 8v17c0 14-10 23-22 27-12-4-22-13-22-27V63z" fill="#fff"/><path d="M110 80l8 8 14-16" stroke="#c23a08" stroke-width="5" fill="none"/></svg></div>
   <div class="grid kpis" id="stats"></div>
   <div class="card" style="margin-bottom:16px"><h2>Операции по дням</h2><div class="mute">Тёмное: обычные, оранжевое: подозрительные. Наведите на столбец.</div><div id="daily"></div></div>
   <div class="grid"><div class="card"><h2>Схемы по сумме под риском</h2><div class="donut" id="donut"></div></div>
    <div class="card"><h2>В какое время происходит</h2><div class="mute">Подозрительные операции по часам</div><div id="hours"></div></div></div>
-  <div class="card"><h2>Куда уходят подозрительные деньги</h2><div id="drops"></div></div>
+  <div class="grid"><div class="card"><h2>Куда уходят подозрительные деньги</h2><div id="drops"></div></div><div class="card"><h2>Самые опасные кейсы</h2><div id="urgent"></div></div></div>
  </section>
 
  <section data-page="cases" hidden>
@@ -70,7 +83,11 @@ pre{white-space:pre-wrap;font:inherit;margin:12px 0 0}pre:empty{display:none}
   <h1>Проверка перевода</h1><div class="sub">Введите операцию: система решит, пропустить её или заблокировать</div>
   <div class="card" style="max-width:640px"><form id="check" class="row">
    <input name="src" placeholder="Отправитель" value="ACC0999" required><input name="dst" placeholder="Получатель" value="ACC0160" required>
-   <input name="amount" type="number" min="1" placeholder="Сумма, ₸" value="950000" required><button>Проверить</button></form><pre id="checkOut"></pre></div>
+   <input name="amount" type="number" min="1" placeholder="Сумма, ₸" value="950000" required><button>Проверить</button></form><div class="row" id="samples" style="margin-top:12px"><span class="mute">Примеры:</span><button type="button" class="chip" data-v="ACC0999,ACC0160,950000">Новый счёт, крупная сумма</button><button type="button" class="chip" data-v="ACC0001,ACC0109,4000">Обычный перевод</button></div><pre id="checkOut"></pre></div>
+  <h2 style="margin-top:22px">Что проверяет система</h2><div class="grid kpis">
+   <div class="card"><b>Серия</b><p class="mute">Много получателей за час</p></div><div class="card"><b>Дробление</b><p class="mute">Похожие суммы одному получателю</p></div>
+   <div class="card"><b>Транзит</b><p class="mute">Деньги сразу уходят дальше</p></div><div class="card"><b>Сборщик</b><p class="mute">Много входящих и крупный вывод</p></div>
+   <div class="card"><b>Аномалия</b><p class="mute">Сумма намного выше обычной</p></div></div>
  </section>
 
  <section data-page="chat" hidden>
@@ -120,7 +137,9 @@ function overview(){
  $('hours').innerHTML=columns(hours.map((n,h)=>[h+':00',n,n,`${h}:00–${h}:59\nПодозрительных: ${n}`]),260,4,480).replace(/#25221d/g,'#e8561c');
  const list=top(got).slice(0,6),max=list.length?list[0][1]:1;
  $('drops').innerHTML=list.map(([a,v])=>`<div class="bar"><b>${esc(a)}</b><span><i style="width:${v/max*100}%"></i></span><b>${money(v)}</b></div>`).join('')||'<span class="mute">Нет данных</span>';
+ $('urgent').innerHTML=D.cases.slice(0,6).map(c=>`<a class="item" href="#cases" data-id="${c.id}">${badge(c.score)}<span><b>${esc(c.account)}</b><small>${esc(c.title)}</small></span><b>${money(c.amount)}</b></a>`).join('');
 }
+$('urgent').onclick=e=>{const a=e.target.closest('[data-id]');if(a){filter='';table();show(a.dataset.id)}};
 $('donut').onclick=e=>{const t=e.target.closest('[data-type]');if(t){filter=t.dataset.type;table();location.hash='cases'}};
 
 function table(){
@@ -142,7 +161,7 @@ function graph(tx){
 function show(id){
  const c=D.cases.find(c=>c.id==id);document.querySelectorAll('tr.case').forEach(r=>r.classList.toggle('on',r.dataset.id==id));
  $('title').textContent=`#${c.id} ${c.title}`;$('ai').textContent='';
- $('detail').innerHTML=`<div class="mute">${c.rules.map(r=>esc(D.summary.rules[r])).join(' · ')}</div>${graph(c.txs)}<button id="why">✨ Объяснить (Gemini)</button><div class="scroll" style="max-height:260px"><table><tr><th>Время<th>Откуда<th>Куда<th>Сумма</tr>${c.txs.map(t=>`<tr><td>${esc(t.time.slice(5,16))}<td>${esc(t.src)}<td>${esc(t.dst)}<td>${money(t.amount)}</tr>`).join('')}</table></div>`;
+ $('detail').innerHTML=`<div class="mute">${c.rules.map(r=>esc(D.summary.rules[r])).join(' · ')}</div>${graph(c.txs)}<button id="why">Объяснить (Gemini)</button><div class="scroll" style="max-height:260px"><table><tr><th>Время<th>Откуда<th>Куда<th>Сумма</tr>${c.txs.map(t=>`<tr><td>${esc(t.time.slice(5,16))}<td>${esc(t.src)}<td>${esc(t.dst)}<td>${money(t.amount)}</tr>`).join('')}</table></div>`;
  $('why').onclick=async e=>{e.target.disabled=true;$('ai').textContent='Думаю…';try{const r=await api('/api/explain',{id:c.id});$('ai').textContent=r.text+`\n\nИсточник: ${r.source}${r.note?' ('+r.note+')':''}`}catch(x){$('ai').textContent=x.message}e.target.disabled=false};
 }
 $('cases').onclick=e=>{const r=e.target.closest('tr.case');if(r)show(r.dataset.id)};
@@ -152,7 +171,8 @@ $('report').onclick=()=>{const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").repl
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\n')],{type:'text/csv'}));a.download='fraud_report.csv';a.click()};
 
 function form(id,out,fn){$(id).onsubmit=async e=>{e.preventDefault();$(out).textContent='…';try{$(out).textContent=await fn(Object.fromEntries(new FormData(e.target)))}catch(x){$(out).textContent=x.message}}}
-form('check','checkOut',async f=>{const r=await api('/api/check',f);return `${r.score>=70?'🔴':r.score>=40?'🟠':'🟢'} Риск ${r.score}/100 — ${r.decision.toUpperCase()}\n${r.reasons.join('\n')||'Признаков не найдено'}`});
+$('samples').onclick=e=>{const v=e.target.dataset.v;if(v){const f=$('check');[f.src.value,f.dst.value,f.amount.value]=v.split(',');f.requestSubmit()}};
+form('check','checkOut',async f=>{const r=await api('/api/check',f);return `Риск ${r.score}/100 — ${r.decision.toUpperCase()}\n${r.reasons.join('\n')||'Признаков не найдено'}`});
 form('acc','accOut',async f=>{const a=await api('/api/account/'+encodeURIComponent(f.a.trim()));return a.txs.length?`Риск ${a.risk}/100\nОтправил ${money(a.sent)}, получил ${money(a.received)}\n\n`+a.txs.slice(-15).map(t=>`${t.time.slice(5,16)}  ${t.src} → ${t.dst}  ${money(t.amount)}${t.score?'  ⚠':''}`).join('\n'):'Счёт не найден'});
 
 const history_=[];
