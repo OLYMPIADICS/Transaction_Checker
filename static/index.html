@@ -54,6 +54,28 @@ nav{background:#ffffffb3;border-right:1px solid var(--line)}nav a{display:flex;a
 .item{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}.item span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}.item small{color:var(--mute)}
 @media(min-width:761px){nav{position:sticky;top:0;height:100vh}}
 @media(max-width:760px){.side{display:none}main{padding-left:12px}nav{border:0}}
+/* анимации */
+@media(prefers-reduced-motion:no-preference){
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes wide{from{transform:scaleX(0)}}
+@keyframes spin{from{opacity:0;transform:rotate(-120deg) scale(.7)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pulse{50%{transform:scale(1.18)}}
+.hero,.card,[data-page]>h1,[data-page]>.sub{animation:rise .55s cubic-bezier(.2,.8,.2,1) backwards}
+.kpis>.card:nth-child(2){animation-delay:.08s}.kpis>.card:nth-child(3){animation-delay:.16s}.kpis>.card:nth-child(4){animation-delay:.24s}.kpis>.card:nth-child(5){animation-delay:.32s}
+#daily rect[rx],#hours rect[rx]{transform-box:fill-box;transform-origin:bottom;animation:grow .8s cubic-bezier(.2,.8,.2,1) backwards}
+.bar span i{transform-origin:left;animation:wide .9s cubic-bezier(.2,.8,.2,1) backwards}
+.donut svg{animation:spin .9s cubic-bezier(.2,.8,.2,1) backwards}
+.item,tr.case{animation:rise .4s backwards}.item:nth-child(2){animation-delay:.06s}.item:nth-child(3){animation-delay:.12s}.item:nth-child(4){animation-delay:.18s}.item:nth-child(5){animation-delay:.24s}.item:nth-child(6){animation-delay:.3s}
+#detail line{stroke-dasharray:7 5;animation:flow 1s linear infinite}
+#detail circle{animation:fade .6s backwards}
+.hero circle{transform-box:fill-box;transform-origin:center;animation:pulse 2.6s ease-in-out infinite}.hero circle:nth-child(even){animation-delay:1.3s}
+.msg,#checkOut,#accOut,#ai{animation:rise .3s backwards}
+.kpi,.item,nav a,button,.cta{transition:transform .2s,box-shadow .2s,background .2s}
+.kpi:hover{transform:translateY(-4px);box-shadow:0 14px 34px #7a3c1a26}
+button:hover,.cta:hover{transform:translateY(-2px)}.item:hover,nav a:hover{transform:translateX(4px)}
+}
 </style></head><body>
 <div class="app">
 <nav><div class="logo"><span class="mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>FraudGuard</div>
@@ -115,7 +137,7 @@ async function api(url,body){const r=await fetch(url,body===undefined?{}:{method
 function route(){
  const page=['overview','cases','check','chat','data'].includes(location.hash.slice(1))?location.hash.slice(1):'overview';
  document.querySelectorAll('[data-page]').forEach(s=>s.hidden=s.dataset.page!==page||(!D&&page!=='chat'));
- document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+page));scrollTo(0,0);
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+page));scrollTo(0,0);if(D&&page==='overview')countUp();
 }
 addEventListener('hashchange',route);
 addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]'),tip=$('tip');tip.hidden=!t;if(t){tip.textContent=t.dataset.tip;tip.style.left=Math.min(e.clientX+14,innerWidth-190)+'px';tip.style.top=e.clientY+14+'px'}});
@@ -138,6 +160,12 @@ function overview(){
  const list=top(got).slice(0,6),max=list.length?list[0][1]:1;
  $('drops').innerHTML=list.map(([a,v])=>`<div class="bar"><b>${esc(a)}</b><span><i style="width:${v/max*100}%"></i></span><b>${money(v)}</b></div>`).join('')||'<span class="mute">Нет данных</span>';
  $('urgent').innerHTML=D.cases.slice(0,6).map(c=>`<a class="item" href="#cases" data-id="${c.id}">${badge(c.score)}<span><b>${esc(c.account)}</b><small>${esc(c.title)}</small></span><b>${money(c.amount)}</b></a>`).join('');
+ countUp();
+}
+function countUp(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ document.querySelectorAll('.kpi .v').forEach(el=>{const final=el.dataset.v||(el.dataset.v=el.textContent),n=+final.replace(/\D/g,''),money_=final.includes('₸'),t0=performance.now();
+  const step=t=>{const k=Math.min(1,(t-t0)/1100),x=Math.round(n*(1-Math.pow(1-k,3)));el.textContent=k<1?(money_?money(x):x):final;if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)});
 }
 $('urgent').onclick=e=>{const a=e.target.closest('[data-id]');if(a){filter='';table();show(a.dataset.id)}};
 $('donut').onclick=e=>{const t=e.target.closest('[data-type]');if(t){filter=t.dataset.type;table();location.hash='cases'}};
